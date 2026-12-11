@@ -12,6 +12,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const reservationRoutes = require('./routes/reservationRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const profileRoutes = require('./routes/profileRoutes');
+const foodRoutes = require('./routes/foodRoutes');
 
 // 2. Import error middleware
 const {
@@ -50,6 +51,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/foods', foodRoutes);
 
 // 7. Error handling
 app.use(notFound);
