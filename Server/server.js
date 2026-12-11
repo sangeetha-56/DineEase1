@@ -1,31 +1,77 @@
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const connectDB = require('./config/db');
-const { notFound, errorHandler } = require('./middleware/error');
 
-if (!process.env.JWT_SECRET || !process.env.MONGO_URI) {
-  console.error('Missing MONGO_URI or JWT_SECRET in Server/.env');
-  process.exit(1);
-}
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+require('dotenv').config();
 
 const app = express();
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
+
+// 1. Import API routes
+const authRoutes = require('./routes/authRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+const reservationRoutes = require('./routes/reservationRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const profileRoutes = require('./routes/profileRoutes');
+
+// 2. Import error middleware
+const {
+  notFound,
+  errorHandler
+} = require('./middleware/error');
+
+// 3. CORS configuration
+const allowedOrigins = [
+  'http://localhost:5173',
+  process.env.CLIENT_URL
+].filter(Boolean);
+
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true
+}));
+
+// 4. General middleware
 app.use(express.json());
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/foods', require('./routes/foodRoutes'));
-app.use('/api/reservations', require('./routes/reservationRoutes'));
-app.use('/api/orders', require('./routes/orderRoutes'));
-app.use('/api/admin', require('./routes/adminRoutes'));
-app.use('/api/profile', require('./routes/profileRoutes'));
+// 5. Home route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'DineEase API is running successfully!',
+    database: mongoose.connection.readyState === 1
+      ? 'Connected'
+      : 'Disconnected'
+  });
+});
 
+// 6. API routes
+app.use('/api/auth', authRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/reservations', reservationRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/profile', profileRoutes);
+
+// 7. Error handling
 app.use(notFound);
 app.use(errorHandler);
 
-connectDB().then(() => {
-  const port = process.env.PORT || 5000;
-  app.listen(port, () => console.log(`DineEase API running on http://localhost:${port}`));
-});
+// 8. Start server and connect MongoDB
+const PORT = process.env.PORT || 5000;
+
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+  console.error('Missing MONGO_URI or JWT_SECRET environment variable.');
+  process.exit(1);
+}
+
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => {
+    console.log('MongoDB connected successfully');
+
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`DineEase server running on port ${PORT}`);
+    });
+  })
+  .catch((error) => {
+    console.error('MongoDB connection failed:', error.message);
+    process.exit(1);
+  });
